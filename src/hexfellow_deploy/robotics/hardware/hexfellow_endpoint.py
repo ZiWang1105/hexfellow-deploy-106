@@ -308,8 +308,11 @@ class HexWholeBodyEndpoint:
 
         self.mit_type = MitMotorCommand
         data = mapping.data
+        # The robot's link-local IPv6 addresses need the scope of the operator
+        # computer's wired interface, which differs per computer.
+        interface = os.environ.get("HEXFELLOW_NET_INTERFACE") or data["interface"]
         self.specs = build_endpoint_specs(data["arm_controller_ip"], data["theta_controller_ip"],
-                                         data["base_controller_ip"], data["interface"])
+                                         data["base_controller_ip"], interface)
         try:
             for spec in self.specs:
                 # 250 Hz transport polling also for base/lift; this does not

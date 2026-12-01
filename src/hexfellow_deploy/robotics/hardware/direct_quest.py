@@ -79,9 +79,9 @@ def check_power(state, *, acquiring, ignore_low_battery=False, allow_charging_re
         raise HardwareSafetyError("invalid battery telemetry")
     if battery.get("charging") not in (None, False) and not allow_charging_readonly:
         raise HardwareSafetyError("charging: disconnect charger before whole-body control")
-    # Operator-selected software threshold (2026-10-08), in SDK thousandths.
+    # Operator-selected software threshold (2026-10-08; lowered 15% -> 10% on 2026-12-01), in SDK thousandths.
     # Apply equally during acquisition and operation; this is not a firmware rating.
-    minimum = 150
+    minimum = 100
     if (soc < minimum and not ignore_low_battery) or state.health["base"].get("warning") is not None:
         raise HardwareSafetyError(f"battery below experimental {minimum / 10:g}% threshold or base warning")
     # None means unavailable, never inferred False. CLI separately requires the

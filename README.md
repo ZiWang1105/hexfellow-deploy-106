@@ -8,6 +8,38 @@ simulator and the real robot; only the device adapters differ.
 This is a snapshot of `main` of `ZiWang1105/hexfellow-deploy` (commit `ac7da9d`, 2026-10-17).
 The original, more detailed README is in [docs/DETAILED_README.md](docs/DETAILED_README.md).
 
+## Student guide
+
+Work through these steps in order. Everything up to step 4 runs in simulation only.
+
+1. **Install** on your own Ubuntu computer: [Quick start](#quick-start-simulation), then the
+   robot SDK (see [Real robot](#real-robot)).
+2. **Learn the robot**: [robot model](#1-robot-model-urdf), [hardware specifications](#hardware-specifications),
+   [IK](#2-ik) and the [control stack](#3-control-stack). The control path is: paired left/right
+   TCP pose targets -> IK -> joint references -> MIT motor commands. Simulation and the real robot
+   share the same controller; only the device adapter differs.
+3. **Drag the arms in simulation** with the [interactive simulator IK](#4-interactive-simulator-ik).
+   Then plot `runs/<name>/control.jsonl` (reference vs. measured motion) to see how the arms track
+   a target.
+4. **Real robot** (only with a supervisor present for your first sessions):
+   [Real robot](#real-robot). In this mode only the arms move: the lift holds its startup height,
+   the base stays still and the grippers are braked.
+5. **Read further**: IK in `src/hexfellow_deploy/robotics/control/ik_core.py` and
+   `docs/GENERAL_IK.md`; architecture in `docs/ARCHITECTURE.md`; grippers in
+   `docs/GRIPPER_CONTROL.md`.
+
+### Safety rules for the real robot
+
+* Someone must stand at the **physical E-stop** whenever the robot is powered and controlled.
+  Space / R / Q in the viewer are software controls, not an E-stop.
+* Clear the robot's motion area before launch. Never launch while a gripper holds an object.
+* Drag slowly. The IK accepts targets up to 2.0 m/s and 4.0 rad/s; the mouse is not slowed down.
+* The lift rises to its top position when the robot is powered on.
+* Do not edit `configs/hardware/lab_robot/` or the robot code in `src/`. Any edit makes the
+  preflight fail with "source binding mismatch"; that is intended. Never edit the binding or
+  disable the check to get past it.
+* Never exceed the manufacturer limits below.
+
 ## Quick start (simulation)
 
 Ubuntu, with `build-essential`, `libeigen3-dev` and [`uv`](https://github.com/astral-sh/uv):
@@ -40,6 +72,29 @@ Meshes are in `robot_resources/urdf/meshes/`. Notes:
   model config (`src/hexfellow_deploy/robotics/control/robot_model.py`).
 * The default runtime config `configs/hardware/desktop.yaml` uses
   `maver_x4_gp80_zed_40deg.urdf`.
+
+## Hardware specifications
+
+Manufacturer values for the Maver X4. Joints are numbered 1-7 from the shoulder to the wrist.
+
+**Arm joints**
+
+| Joints | Max speed | Peak torque | Continuous torque | MIT kp | MIT kd |
+| --- | --- | --- | --- | --- | --- |
+| 1-2 | 6 rad/s | 52 Nm | 20 Nm | 250 | 10 |
+| 3-4 | 6 rad/s | 28 Nm | 9 Nm | 200 | 5.0 |
+| 5-7 | 12.56 rad/s | 6.8 Nm | 3 Nm | 150 | 2.5 |
+
+The MIT kp/kd values are the manufacturer's recommendation with a GP80 gripper as the end
+effector. Control the gripper itself through the gripper position-control interface
+(`docs/GRIPPER_CONTROL.md`), not through MIT arm commands.
+
+**Lift**: max speed 0.24 m/s, rated payload 25 kg.
+
+**Chassis (base)**: max speed 2.9 m/s.
+
+These are hardware ceilings. The deployment configs here run well below some of them (for example
+the lab config limits the lift to 0.025 m/s and the base to 0.4 m/s).
 
 ## 2. IK
 
@@ -110,11 +165,45 @@ Code: `src/hexfellow_deploy/interactive.py`.
 ## Real robot
 
 The same mouse dragging on the real robot is `src/hexfellow_deploy/hardware_interactive.py`,
-documented in [docs/HARDWARE_INTERACTIVE_IK.md](docs/HARDWARE_INTERACTIVE_IK.md). Hardware runs
-need the optional SDK (`uv pip install --python .venv/bin/python -e '.[hardware]'`), a
-machine-local deployment config and the explicit flags `--execute --confirm-onsite-ready`.
-The configs in this repository are uncommissioned templates; simulation results do not
-qualify hardware safety.
+documented in [docs/HARDWARE_INTERACTIVE_IK.md](docs/HARDWARE_INTERACTIVE_IK.md).
+`configs/hardware/lab_robot/` is the lab robot's deployment config (robot addresses, grippers,
+mapping, research binding). Every path in it points inside this repository, so it works from
+a fresh clone on any Ubuntu computer.
+
+One-time setup on your computer (after `./scripts/setup_sim.sh`):
+
+```bash
+uv pip install --python .venv/bin/python --no-build-isolation -e '.[hardware]'   # robot SDK
+```
+
+Connect your computer to the robot with an Ethernet cable, then find the name of that wired
+interface (`ip -br link`, e.g. `enp3s0`, `eno1`, `enx...` for a USB adapter) and export it.
+The robot uses IPv6 link-local addresses, which need this interface name:
+
+```bash
+export HEXFELLOW_NET_INTERFACE=enp3s0      # your wired interface
+```
+
+```bash
+# 1. File-only check, opens no devices; must print "passed": true
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 .venv/bin/python -m hexfellow_deploy.cli \
+  --interactive-ik --no-camera --preflight \
+  --set deployment_config=configs/hardware/lab_robot/desktop.yaml \
+  --set timing.control_period_s=0.01 \
+  --output "runs/preflight_$(date +%Y%m%d_%H%M%S)"
+
+# 2. Real robot: motion area clear, someone at the physical E-stop
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 .venv/bin/python -m hexfellow_deploy.cli \
+  --interactive-ik --no-camera --execute --confirm-onsite-ready \
+  --set deployment_config=configs/hardware/lab_robot/desktop.yaml \
+  --set timing.control_period_s=0.01 \
+  --output "runs/interactive_real_$(date +%Y%m%d_%H%M%S)"
+```
+
+The research binding (`configs/hardware/lab_robot/research_release.json`) hashes the robot
+source and config files. Editing any of them makes preflight fail with "source binding
+mismatch"; that is intended. Do not edit the binding or disable the check to get past it.
+Simulation results do not qualify hardware safety.
 
 ## Tests
 

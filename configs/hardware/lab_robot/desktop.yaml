@@ -1,0 +1,43 @@
+schema_version: 1
+robot:
+  urdf: ../../../robot_resources/urdf/maver_x4_gp80_zed_40deg.urdf
+  assembly: assembly.yaml
+  mapping: mapping.json
+  research_release: research_release.json
+  network:
+    interface: enp3s0
+    arm_controller_ip: fe80::a8f6:6aff:fe1e:9bae
+    theta_controller_ip: fe80::5477:51ff:fe11:31f4
+    base_controller_ip: fe80::d02f:8fff:fe6e:2fe3
+  # The GP80 grippers are removed (2026-12-01). To fit them again, replace null with
+  # the GP80 settings from git history (device_id, torques, open/closed motor angles).
+  grippers:
+    left: null
+    right: null
+  limits:
+    arm_velocity_rad_s: profile
+    lift_velocity_m_s: 0.025
+    arm_following_error_rad: 0.12
+    lift_following_error_m: 0.02
+    base_linear_m_s: 0.4
+    base_angular_rad_s: 0.25
+    base_acceleration_m_s2: 2.0
+    base_angular_acceleration_rad_s2: 2.0
+  feedback_max_age_s: 0.1
+  feedback_max_skew_s: 0.05
+  command_ttl_s: 0.1
+  startup_command_timeout_s: 1.0
+  camera_encoder_max_skew_s: 0.08
+  camera_max_age_s: 0.25
+  policy_camera: head
+cameras: ../cameras.yaml
+camera_calibration:
+  head: ../../../calibration/config/camera/zed_landmark_candidate_20260930.json
+  wrist: null
+controller: controller.yaml
+base_motion: base_motion.yaml
+max_observation_age_s: 90
+commissioned: false
+source_import:
+  mapping_sha256: b4ad9746aeccf7b6cef5cd823121129f90b637e046b92456a22cdb18f4bd442e
+  robot_commands_sent: 0
