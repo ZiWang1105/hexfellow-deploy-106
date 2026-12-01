@@ -52,6 +52,24 @@ is disabled. The normal-opening SDK threshold of 1 Nm is not a hard force cap.
 The local desktop configuration enables closure for both hands after the user
 confirmed replacement/repair. The unconfigured template remains disabled.
 
+## Hands without a gripper
+
+A hand may carry no GP80, for example when a tool is mounted on the wrist
+instead: set `robot.grippers.<side>: null` in the deployment configuration.
+Both hands must still be named, so a missing or misspelled key is an error,
+never "no gripper". For such a hand:
+
+- startup does not search its arm bus for a GP80, and no gripper feedback,
+  publisher or stop confirmation runs for it;
+- measured `gripper_state` reports `absent` (numeric code 3; the codes of
+  closed, open and between are unchanged);
+- the controllers send no gripper reference to it, so an action's
+  `gripper_open` for that arm is not executed;
+- the hardware endpoint refuses any non-null gripper request for it
+  (`HardwareSafetyError`) as a backstop.
+
+The arm, lift and base run as before. The simulator still models both GP80s.
+
 ## Diagnostics and validation
 
 Each publisher retains the last 4,096 samples (about 16 seconds at 250 Hz), with

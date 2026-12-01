@@ -95,11 +95,15 @@ def load_deployment(path, *, execute=False, mock=False, research=False):
             raise ValueError(f'Invalid {field}')
     if data['robot']['command_ttl_s'] > .1:
         raise ValueError('Hardware command TTL must not exceed 100 ms')
+    from hexfellow_deploy.gripper_sdk import present_gripper_sides
+    # A hand may carry no GP80 (robot.grippers.<side>: null): it is never searched for,
+    # reports gripper_state 'absent' and refuses gripper commands.
+    data['robot']['gripper_sides'] = list(present_gripper_sides(data['robot'].get('grippers')))
     if not mock:
         missing = []
         if execute:
             from hexfellow_deploy.gripper_sdk import require_closure_enabled
-            for side in ('left', 'right'):
+            for side in data['robot']['gripper_sides']:
                 try:
                     require_closure_enabled(data['robot']['grippers'][side], 0, side=side)
                 except RuntimeError as error:
@@ -114,7 +118,7 @@ def load_deployment(path, *, execute=False, mock=False, research=False):
                 check_camera_sdk(camera)
             except (OSError, ValueError, RuntimeError) as error:
                 missing.append(f'{name} camera SDK: {error}')
-        for side in ('left', 'right'):
+        for side in data['robot']['gripper_sides']:
             try:
                 BinaryMotorTargets(data['robot']['grippers'][side])
                 gp80_encoder_tolerance(data['robot']['grippers'][side])

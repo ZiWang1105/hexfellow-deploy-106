@@ -13,7 +13,7 @@ from ..robot.joints import SIDES
 from .device import BinaryMotorTargets, HandTap, find_gp80, bounded_gp80_position, gp80_encoder_tolerance
 from ..control.lift_limits import LIFT_MAX_M, validate_lift_target
 from ..control.gripper import BinaryGripperServo, validate_gripper
-from hexfellow_deploy.gripper_sdk import require_closure_enabled, GP80FeedbackPublisher
+from hexfellow_deploy.gripper_sdk import require_closure_enabled, GP80FeedbackPublisher, present_gripper_sides
 
 load_umi()
 from hexfellow_deploy.robotics.hardware.hexfellow_endpoint import HexWholeBodyEndpoint
@@ -115,7 +115,10 @@ class MobileEndpoint(HexWholeBodyEndpoint):
     def __init__(self, mapping, config, *, execute, downlink_gate_factory=None):
         self.mobile_config = config
         self.hands, self.hand_taps = {}, {}
-        self.grippers = {s: BinaryMotorTargets(config['grippers'][s]) for s in SIDES}
+        # Hands without a GP80 (robot.grippers.<side>: null) are not searched for or
+        # commanded; they report 'absent' and validate_extras refuses gripper requests.
+        self.grippers = {s: BinaryMotorTargets(config['grippers'][s])
+                         for s in present_gripper_sides(config['grippers'])}
         self.extras = None
         self.last_base = np.zeros(3)
         self.gripper_servos = {}
@@ -124,7 +127,7 @@ class MobileEndpoint(HexWholeBodyEndpoint):
                          downlink_gate_factory=(downlink_gate_factory or GP80WireGate) if execute else None)
         try:
             for spec, api in zip(self.specs, self.apis):
-                if spec.name not in SIDES:
+                if spec.name not in self.gripper_sides:
                     continue
                 side = spec.name
                 try:
@@ -155,8 +158,13 @@ class MobileEndpoint(HexWholeBodyEndpoint):
             self.close()
             raise
 
+    @property
+    def gripper_sides(self):
+        """Hands that carry a GP80 (robot.grippers.<side>: null declares none)."""
+        return present_gripper_sides(self.mobile_config['grippers'])
+
     def hand_feedback(self):
-        rows = {s: self.hand_taps[s].read() for s in SIDES}
+        rows = {s: self.hand_taps[s].read() for s in self.gripper_sides}
         for s, row in rows.items():
             if time.monotonic() - row['received'] > self.mobile_config['feedback_max_age_s']:
                 raise HardwareSafetyError(f'{s}: GP80 feedback expired')
@@ -177,7 +185,7 @@ class MobileEndpoint(HexWholeBodyEndpoint):
             bounded_gp80_position(r['pos'], self.hands[s].get_joint_limits(), context=f'{s} startup',
                 tolerance_rad=gp80_encoder_tolerance(self.mobile_config['grippers'][s])),
             self.mobile_config['gripper_travel_time_s']) for s, r in self.hand_feedback().items()}
-        for side in SIDES:
+        for side in self.gripper_sides:
             previous = self.gripper_publishers.get(side)
             if previous is not None:
                 previous.close()
@@ -198,6 +206,11 @@ class MobileEndpoint(HexWholeBodyEndpoint):
             raise HardwareSafetyError('Missing matching mobile/gripper command')
         # Validate both hands before constructing any arm/base dispatch callback.
         for side in SIDES:
+            if side not in self.gripper_sides:
+                if self.extras['grippers'][side] is not None:
+                    raise HardwareSafetyError(f'{side}: this hand has no gripper (robot.grippers.{side} is null); '
+                                              'gripper commands are refused')
+                continue
             self.gripper_publishers[side].check()
             require_closure_enabled(self.mobile_config['grippers'][side],
                                     self.extras['grippers'][side], side=side)
@@ -218,7 +231,7 @@ class MobileEndpoint(HexWholeBodyEndpoint):
             raise HardwareSafetyError('Mobile angular acceleration exceeded')
         rows = self.hand_feedback()
         targets = {}
-        for side in SIDES:
+        for side in self.gripper_sides:
             requested = validate_gripper(self.extras['grippers'][side], allow_hold=True)
             servo = self.gripper_servos[side]
             # Preview the device reference without changing it until validation succeeds.
@@ -319,7 +332,7 @@ class MobileEndpoint(HexWholeBodyEndpoint):
                         else:
                             stable.setdefault(side, stamp)
                         previous[side] = stamp
-                    if all(s in stable and previous[s] - stable[s] >= .1 for s in SIDES):
+                    if all(s in stable and previous[s] - stable[s] >= .1 for s in self.gripper_sides):
                         break
                 except RuntimeError:
                     stable.clear()

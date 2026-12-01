@@ -9,6 +9,9 @@ from .depth import validate_depth
 from ..control.gripper import validate_gripper
 
 MEASURED_FIELDS = {"timestamp_s", "joint_positions", "joint_velocities", "gripper_state"}
+# 'absent': the hand carries no gripper (robot.grippers.<side>: null); its gripper
+# references are always inactive and any gripper_open for it is not executed.
+GRIPPER_STATES = ('open', 'closed', 'between', 'absent')
 
 
 def validate_rgb_camera(value):
@@ -32,8 +35,8 @@ def validate_sensor_packet(packet, *, image=False):
     if any(set(packet[field]) != set(JOINTS) for field in ("joint_positions", "joint_velocities")):
         raise ValueError("Joint feedback must contain only the 15 physical lift/arm encoder channels")
     states = packet["gripper_state"]
-    if not isinstance(states, dict) or set(states) != set(SIDES) or any(s not in ('open', 'closed', 'between') for s in states.values()):
-        raise ValueError("Measured gripper state must contain left/right open, closed or between")
+    if not isinstance(states, dict) or set(states) != set(SIDES) or any(s not in GRIPPER_STATES for s in states.values()):
+        raise ValueError("Measured gripper state must contain left/right open, closed, between or absent")
     values = [packet["timestamp_s"],
               *packet["joint_positions"].values(), *packet["joint_velocities"].values()]
     if not np.all(np.isfinite(values)):

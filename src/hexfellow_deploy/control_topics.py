@@ -11,7 +11,7 @@ from hexfellow_deploy.interfaces.contract import validate_sensor_packet
 
 GROUPS = ('left', 'right', 'theta', 'base')
 SIDES = ('left', 'right')
-STATES = ('closed', 'open', 'between')
+STATES = ('closed', 'open', 'between', 'absent')   # 'absent': the hand has no gripper
 MIT_FIELDS = ('position', 'velocity', 'torque_ff', 'kp', 'kd')
 
 
@@ -35,7 +35,7 @@ def encode_sensor(value):
 
 def decode_sensor(values):
     codes = [integer(x) for x in values[31:33]]
-    if any(x not in range(3) for x in codes):
+    if any(x not in range(len(STATES)) for x in codes):
         raise ValueError('Invalid measured gripper state')
     return dict(timestamp_s=float(values[0]), joint_positions=dict(zip(JOINTS, values[1:16].tolist())),
                 joint_velocities=dict(zip(JOINTS, values[16:31].tolist())),

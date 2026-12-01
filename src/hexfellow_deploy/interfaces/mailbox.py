@@ -3,6 +3,9 @@ import pickle
 import queue
 import numpy as np
 
+# Index codes of the mailbox's measured gripper state ('absent': the hand has no gripper).
+MAILBOX_GRIPPER_STATES = ('open', 'closed', 'between', 'absent')
+
 
 class LatestMessage:
     """Metadata only. Pixels and plant state use fixed-format ArrayMailbox."""
@@ -94,7 +97,7 @@ class RGBDMailbox:
             np.frombuffer(self.metadata)[:] = [packet['timestamp_s'], captured_wall_s,
                 *[packet['joint_positions'][n] for n in JOINTS],
                 *[packet['joint_velocities'][n] for n in JOINTS],
-                *[['open','closed','between'].index(packet['gripper_state'][n]) for n in SIDES]]
+                *[MAILBOX_GRIPPER_STATES.index(packet['gripper_state'][n]) for n in SIDES]]
             self.sequence.value += 1
         finally:
             self.lock.release()
@@ -116,6 +119,6 @@ class RGBDMailbox:
         return sequence, float(meta[1]), dict(timestamp_s=float(meta[0]),
             joint_positions=dict(zip(JOINTS, map(float, meta[2:17]))),
             joint_velocities=dict(zip(JOINTS, map(float, meta[17:32]))),
-            gripper_state={s: ['open','closed','between'][int(meta[32+i])] for i,s in enumerate(SIDES)},
+            gripper_state={s: MAILBOX_GRIPPER_STATES[int(meta[32+i])] for i,s in enumerate(SIDES)},
             rgb=raw[:3*size].reshape(self.height,self.width,3),
             depth_m=raw[3*size:].view(np.float32).reshape(self.height,self.width))

@@ -82,6 +82,17 @@ class GP80EffortPacketBuilder:
         return message
 
 
+def present_gripper_sides(grippers):
+    """Hands that carry a GP80, in SIDES order; ``robot.grippers.<side>: null`` declares none.
+
+    Both hands must be named, so a hand without a gripper is an explicit choice,
+    never a missing or misspelled key.
+    """
+    if not isinstance(grippers, dict) or set(grippers) != {'left', 'right'}:
+        raise ValueError('robot.grippers must name both hands (null for a hand without a gripper)')
+    return tuple(side for side in ('left', 'right') if grippers[side] is not None)
+
+
 def require_closure_enabled(config, request, *, side):
     """Enforce the incident lockout before any motion in the command group.
 

@@ -10,7 +10,7 @@ import numpy as np
 
 from scipy.spatial.transform import Rotation
 
-from ..control.executor import PoseExecutor
+from ..control.executor import PoseExecutor, inactive_absent_grippers
 from ..interfaces.contract import Action, validate_sensor_packet
 from .hand_v15 import compile_skill, validate_skill
 from .workflows import ACQUIRE, CARRY, CHECKPOINTS
@@ -182,7 +182,7 @@ class SkillExecutor(PoseExecutor):
                                 self._finish(measured, 'aborted', str(error))
                         for side in (() if self._terminal else (step.arms or self._skill['arms'])):
                             self.gripper[side] = step.gripper
-                        command['gripper_open'] = dict(self.gripper)
+                        command['gripper_open'] = inactive_absent_grippers(self.gripper, measured)
                     self._dwell_started = now
                 complete = self._terminal is None and self._dwell_started is not None and now-self._dwell_started >= step.duration_s
             if complete:

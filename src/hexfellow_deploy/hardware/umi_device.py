@@ -69,11 +69,14 @@ def native_configuration(config, *, execute=False):
 
 
 def sensor_packet(state, rows, grippers):
-    """Strip the native endpoint's private base/health state at the IPC boundary."""
-    return dict(timestamp_s=min(state.timestamp, *(r['received'] for r in rows.values())),
+    """Strip the native endpoint's private base/health state at the IPC boundary.
+
+    ``rows`` holds the hands that carry a GP80; a hand without one reports 'absent'.
+    """
+    return dict(timestamp_s=min([state.timestamp, *(r['received'] for r in rows.values())]),
         joint_positions={n: float(state.q[i + 3]) for i, n in enumerate(JOINTS)},
         joint_velocities={n: float(state.v[i + 3]) for i, n in enumerate(JOINTS)},
-        gripper_state={s: grippers[s].measured(rows[s]['pos']) for s in rows})
+        gripper_state={s: grippers[s].measured(rows[s]['pos']) if s in rows else 'absent' for s in SIDES})
 
 
 def feedback_key(measured):

@@ -14,6 +14,16 @@ from .base_motion import BaseMotionConfig
 from .umi_ik import DEFAULT_CONFIG, UMIPinkIK
 
 
+def inactive_absent_grippers(grippers, measured):
+    """The gripper references to send: inactive (None) for hands whose measured state is 'absent'.
+
+    A hand without a gripper (robot.grippers.<side>: null) cannot execute gripper_open;
+    actions still carry one per arm, and it is not sent to the hardware.
+    """
+    states = measured.get('gripper_state') or {}
+    return {side: None if states.get(side) == 'absent' else grippers[side] for side in SIDES}
+
+
 class PoseExecutor:
     def __init__(self, kinematics, dt=.02, *, controller_config=DEFAULT_CONFIG, base_motion=None,
                  runtime_effort_limits_nm=None, runtime_velocity_bounds=None):
@@ -181,7 +191,7 @@ class PoseExecutor:
         validate_sensor_packet(measured)
         positions, ik_diagnostic = self.ik.step(measured)
         command = {"joint_positions": positions, "base_velocity_body": [0., 0., 0.],
-                   "gripper_open": dict(self.gripper)}
+                   "gripper_open": inactive_absent_grippers(self.gripper, measured)}
         diagnostic = {"arrived": False, "mode": "hold", "needs_observation": self.needs_observation,
                       "ik_status": ik_diagnostic.status}
         if self.startup is not None:
