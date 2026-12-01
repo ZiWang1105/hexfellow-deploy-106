@@ -8,7 +8,7 @@ simulator and the real robot; only the device adapters differ.
 This is a snapshot of `main` of `ZiWang1105/hexfellow-deploy` (commit `ac7da9d`, 2026-10-17).
 The original, more detailed README is in [docs/DETAILED_README.md](docs/DETAILED_README.md).
 
-## Student guide
+## Guide
 
 Work through these steps in order. Everything up to step 4 runs in simulation only.
 
